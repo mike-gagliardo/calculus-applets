@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Derivative Match: 3×3 Grid</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Crimson Pro for crisp math notation -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,600;1,600;1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .math-font {
+      font-family: 'Crimson Pro', Georgia, serif;
+      font-style: italic;
+    }
+    /* Smooth card snap & drag states */
+    .graph-card {
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    .graph-card.dragging {
+      opacity: 0.45;
+      transform: scale(0.97);
+    }
+    .drop-slot {
+      transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .drop-slot.drag-over {
+      background-color: #eef2ff !important;
+      border-color: #6366f1 !important;
+      box-shadow: inset 0 0 0 2px rgba(99, 102, 241, 0.25);
+    }
+    .bank-drop-over {
+      background-color: #eef2ff !important;
+      border-color: #6366f1 !important;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.94); opacity: 0.7; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .snap-anim {
+      animation: popIn 0.18s ease-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top Navigation & Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white font-bold text-sm shadow-sm">
+            f'
+          </span>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
+            Derivative Match: 3×3 Grid
+          </h1>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+          Drag each graph from the bank into the grid so every column shows a function <span class="math-font text-slate-700 font-semibold">f(x)</span>, its first derivative <span class="math-font text-slate-700 font-semibold">f'(x)</span>, and its second derivative <span class="math-font text-slate-700 font-semibold">f''(x)</span>.
+        </p>
+      </div>
+
+      <!-- Puzzle Set Tabs -->
+      <nav aria-label="Puzzle Sets" class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200/80 self-start lg:self-auto">
+        <button id="tab-0" onclick="selectSet(0)" class="set-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5">
+          <span>Set 1: Polynomials I</span>
+          <span id="badge-0" class="hidden w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-bold items-center justify-center">✓</span>
+        </button>
+        <button id="tab-1" onclick="selectSet(1)" class="set-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5">
+          <span>Set 2: Polynomials II</span>
+          <span id="badge-1" class="hidden w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-bold items-center justify-center">✓</span>
+        </button>
+        <button id="tab-2" onclick="selectSet(2)" class="set-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5">
+          <span>Set 3: Trig &amp; Exp I</span>
+          <span id="badge-2" class="hidden w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-bold items-center justify-center">✓</span>
+        </button>
+        <button id="tab-3" onclick="selectSet(3)" class="set-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5">
+          <span>Set 4: Trig &amp; Exp II</span>
+          <span id="badge-3" class="hidden w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-bold items-center justify-center">✓</span>
+        </button>
+        <button id="tab-4" onclick="selectSet(4)" class="set-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5">
+          <span>Set 5: Mixed Challenge</span>
+          <span id="badge-4" class="hidden w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-bold items-center justify-center">✓</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 flex flex-col gap-3.5">
+
+    <!-- Status Banner + Action Controls -->
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl px-4 py-2.5 shadow-sm">
+      <!-- Feedback / Status Message -->
+      <div id="status-banner" class="flex items-center gap-2.5 text-sm font-medium text-slate-600">
+        <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-indigo-500 shrink-0"></span>
+        <span id="status-text">Place all 6 graphs from the bank into the open grid slots, or click a graph then click a slot.</span>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button id="btn-reveal" onclick="toggleFormulas()" class="hidden px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer">
+          Reveal Formulas
+        </button>
+        <button id="btn-reset" onclick="resetCurrentSet()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 active:bg-slate-100 transition-colors cursor-pointer">
+          Reset Grid
+        </button>
+        <button id="btn-check" onclick="checkAnswers()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 active:bg-indigo-800 shadow-sm transition-colors cursor-pointer">
+          Check Answers
+        </button>
+      </div>
+    </div>
+
+    <!-- Two-Column Interactive Area -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT COLUMN: 3x3 Calculus Grid -->
+      <section class="lg:col-span-7 xl:col-span-8 bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-sm">
+        <!-- Column Headers -->
+        <div class="grid grid-cols-[3.25rem_1fr_1fr_1fr] sm:grid-cols-[4rem_1fr_1fr_1fr] gap-2 sm:gap-3 mb-2 items-center">
+          <div></div>
+          <div class="text-center text-xs sm:text-sm font-bold text-slate-700 bg-slate-100/90 py-1.5 rounded-lg border border-slate-200/70">
+            Function A
+          </div>
+          <div class="text-center text-xs sm:text-sm font-bold text-slate-700 bg-slate-100/90 py-1.5 rounded-lg border border-slate-200/70">
+            Function B
+          </div>
+          <div class="text-center text-xs sm:text-sm font-bold text-slate-700 bg-slate-100/90 py-1.5 rounded-lg border border-slate-200/70">
+            Function C
+          </div>
+        </div>
+
+        <!-- 3x3 Grid Rows -->
+        <div id="grid-container" class="flex flex-col gap-2 sm:gap-3">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: Graph Bank -->
+      <section class="lg:col-span-5 xl:col-span-4 bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-2.5">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-800">Graph Bank</h2>
+            <p class="text-xs text-slate-500">Drag or tap to place into the grid</p>
+          </div>
+          <span id="bank-counter" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+            6 remaining
+          </span>
+        </div>
+
+        <!-- Drop target for returning cards to the bank -->
+        <div id="bank-container"
+             class="grid grid-cols-2 gap-2.5 p-2 rounded-xl bg-slate-50/90 border-2 border-dashed border-slate-200 min-h-[260px] transition-colors"
+             ondragover="handleBankDragOver(event)"
+             ondragleave="handleBankDragLeave(event)"
+             ondrop="handleBankDrop(event)"
+             onclick="handleBankClick(event)">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. MATHEMATICAL PUZZLE DATA (5 Curated Sets, 9 Functions Each)
+    // =========================================================================
+    const PUZZLE_SETS = [
+      {
+        id: 0,
+        name: "Set 1: Polynomials I",
+        cells: [
+          // Row 0: f(x)
+          [
+            {
+              id: "s0-r0-c0", row: 0, col: 0, locked: true,
+              fn: (x) => x * x - 2 * x,
+              xMin: -2.5, xMax: 3.5, yMin: -2.2, yMax: 4.5,
+              formula: "f(x) = x<sup>2</sup> − 2x"
+            },
+            {
+              id: "s0-r0-c1", row: 0, col: 1, locked: false,
+              fn: (x) => Math.pow(x, 3) - 3 * x,
+              xMin: -2.3, xMax: 2.3, yMin: -4, yMax: 4,
+              formula: "f(x) = x<sup>3</sup> − 3x"
+            },
+            {
+              id: "s0-r0-c2", row: 0, col: 2, locked: false,
+              fn: (x) => -0.25 * Math.pow(x, 4) + 1.5 * x * x,
+              xMin: -2.7, xMax: 2.7, yMin: -2.5, yMax: 3.2,
+              formula: "f(x) = −¼x<sup>4</sup> + 1.5x<sup>2</sup>"
+            }
+          ],
+          // Row 1: f'(x)
+          [
+            {
+              id: "s0-r1-c0", row: 1, col: 0, locked: false,
+              fn: (x) => 2 * x - 2,
+              xMin: -2.5, xMax: 3.5, yMin: -5, yMax: 5,
+              formula: "f'(x) = 2x − 2"
+            },
+            {
+              id: "s0-r1-c1", row: 1, col: 1, locked: true,
+              fn: (x) => 3 * x * x - 3,
+              xMin: -2.3, xMax: 2.3, yMin: -4, yMax: 6,
+              formula: "f'(x) = 3x<sup>2</sup> − 3"
+            },
+            {
+              id: "s0-r1-c2", row: 1, col: 2, locked: false,
+              fn: (x) => -Math.pow(x, 3) + 3 * x,
+              xMin: -2.7, xMax: 2.7, yMin: -4, yMax: 4,
+              formula: "f'(x) = −x<sup>3</sup> + 3x"
+            }
+          ],
+          // Row 2: f''(x)
+          [
+            {
+              id: "s0-r2-c0", row: 2, col: 0, locked: false,
+              fn: (x) => 2,
+              xMin: -2.5, xMax: 3.5, yMin: -4, yMax: 4,
+              formula: "f''(x) = 2"
+            },
+            {
+              id: "s0-r2-c1", row: 2, col: 1, locked: false,
+              fn: (x) => 6 * x,
+              xMin: -2.3, xMax: 2.3, yMin: -10, yMax: 10,
+              formula: "f''(x) = 6x"
+            },
+            {
+              id: "s0-r2-c2", row: 2, col: 2, locked: true,
+              fn: (x) => -3 * x * x + 3,
+              xMin: -2.7, xMax: 2.7, yMin: -6, yMax: 4,
+              formula: "f''(x) = −3x<sup>2</sup> + 3"
+            }
+          ]
+        ]
+      },
+      {
+        id: 1,
+        name: "Set 2: Polynomials II",
+        cells: [
+          // Row 0: f(x)
+          [
+            {
+              id: "s1-r0-c0", row: 0, col: 0, locked: true,
+              fn: (x) => Math.pow(x, 3),
+              xMin: -2.2, xMax: 2.2, yMin: -6, yMax: 6,
+              formula: "f(x) = x<sup>3</sup>"
+            },
+            {
+              id: "s1-r0-c1", row: 0, col: 1, locked: false,
+              fn: (x) => -Math.pow(x + 1, 2) + 2,
+              xMin: -3.5, xMax: 2.0, yMin: -4, yMax: 3,
+              formula: "f(x) = −(x + 1)<sup>2</sup> + 2"
+            },
+            {
+              id: "s1-r0-c2", row: 0, col: 2, locked: false,
+              fn: (x) => 0.25 * Math.pow(x, 4) - 1.5 * x * x + 1,
+              xMin: -2.7, xMax: 2.7, yMin: -2, yMax: 3.5,
+              formula: "f(x) = ¼x<sup>4</sup> − 1.5x<sup>2</sup> + 1"
+            }
+          ],
+          // Row 1: f'(x)
+          [
+            {
+              id: "s1-r1-c0", row: 1, col: 0, locked: false,
+              fn: (x) => 3 * x * x,
+              xMin: -2.2, xMax: 2.2, yMin: -2, yMax: 10,
+              formula: "f'(x) = 3x<sup>2</sup>"
+            },
+            {
+              id: "s1-r1-c1", row: 1, col: 1, locked: true,
+              fn: (x) => -2 * x - 2,
+              xMin: -3.5, xMax: 2.0, yMin: -5, yMax: 5,
+              formula: "f'(x) = −2x − 2"
+            },
+            {
+              id: "s1-r1-c2", row: 1, col: 2, locked: false,
+              fn: (x) => Math.pow(x, 3) - 3 * x,
+              xMin: -2.7, xMax: 2.7, yMin: -4, yMax: 4,
+              formula: "f'(x) = x<sup>3</sup> − 3x"
+            }
+          ],
+          // Row 2: f''(x)
+          [
+            {
+              id: "s1-r2-c0", row: 2, col: 0, locked: false,
+              fn: (x) => 6 * x,
+              xMin: -2.2, xMax: 2.2, yMin: -10, yMax: 10,
+              formula: "f''(x) = 6x"
+            },
+            {
+              id: "s1-r2-c1", row: 2, col: 1, locked: false,
+              fn: (x) => -2,
+              xMin: -3.5, xMax: 2.0, yMin: -4, yMax: 4,
+              formula: "f''(x) = −2"
+            },
+            {
+              id: "s1-r2-c2", row: 2, col: 2, locked: true,
+              fn: (x) => 3 * x * x - 3,
+              xMin: -2.7, xMax: 2.7, yMin: -4, yMax: 6,
+              formula: "f''(x) = 3x<sup>2</sup> − 3"
+            }
+          ]
+        ]
+      },
+      {
+        id: 2,
+        name: "Set 3: Trig & Exp I",
+        cells: [
+          // Row 0: f(x)
+          [
+            {
+              id: "s2-r0-c0", row: 0, col: 0, locked: true,
+              fn: (x) => Math.sin(x),
+              xMin: -3.6, xMax: 3.6, yMin: -1.5, yMax: 1.5,
+              formula: "f(x) = sin(x)"
+            },
+            {
+              id: "s2-r0-c1", row: 0, col: 1, locked: false,
+              fn: (x) => Math.exp(x) - 2 * x,
+              xMin: -2.2, xMax: 2.2, yMin: -1, yMax: 6,
+              formula: "f(x) = e<sup>x</sup> − 2x"
+            },
+            {
+              id: "s2-r0-c2", row: 0, col: 2, locked: false,
+              fn: (x) => Math.exp(-0.5 * x * x),
+              xMin: -3.2, xMax: 3.2, yMin: -0.4, yMax: 1.3,
+              formula: "f(x) = e<sup>−0.5x²</sup>"
+            }
+          ],
+          // Row 1: f'(x)
+          [
+            {
+              id: "s2-r1-c0", row: 1, col: 0, locked: false,
+              fn: (x) => Math.cos(x),
+              xMin: -3.6, xMax: 3.6, yMin: -1.5, yMax: 1.5,
+              formula: "f'(x) = cos(x)"
+            },
+            {
+              id: "s2-r1-c1", row: 1, col: 1, locked: true,
+              fn: (x) => Math.exp(x) - 2,
+              xMin: -2.2, xMax: 2.2, yMin: -3.5, yMax: 5,
+              formula: "f'(x) = e<sup>x</sup> − 2"
+            },
+            {
+              id: "s2-r1-c2", row: 1, col: 2, locked: false,
+              fn: (x) => -x * Math.exp(-0.5 * x * x),
+              xMin: -3.2, xMax: 3.2, yMin: -0.9, yMax: 0.9,
+              formula: "f'(x) = −xe<sup>−0.5x²</sup>"
+            }
+          ],
+          // Row 2: f''(x)
+          [
+            {
+              id: "s2-r2-c0", row: 2, col: 0, locked: false,
+              fn: (x) => -Math.sin(x),
+              xMin: -3.6, xMax: 3.6, yMin: -1.5, yMax: 1.5,
+              formula: "f''(x) = −sin(x)"
+            },
+            {
+              id: "s2-r2-c1", row: 2, col: 1, locked: false,
+              fn: (x) => Math.exp(x),
+              xMin: -2.2, xMax: 2.2, yMin: -1, yMax: 6,
+              formula: "f''(x) = e<sup>x</sup>"
+            },
+            {
+              id: "s2-r2-c2", row: 2, col: 2, locked: true,
+              fn: (x) => (x * x - 1) * Math.exp(-0.5 * x * x),
+              xMin: -3.2, xMax: 3.2, yMin: -1.2, yMax: 0.8,
+              formula: "f''(x) = (x<sup>2</sup> − 1)e<sup>−0.5x²</sup>"
+            }
+          ]
+        ]
+      },
+      {
+        id: 3,
+        name: "Set 4: Trig & Exp II",
+        cells: [
+          // Row 0: f(x)
+          [
+            {
+              id: "s3-r0-c0", row: 0, col: 0, locked: true,
+              fn: (x) => Math.log(x),
+              xMin: -0.5, xMax: 4.2, plotMin: 0.08, yMin: -3, yMax: 2.2,
+              formula: "f(x) = ln(x)"
+            },
+            {
+              id: "s3-r0-c1", row: 0, col: 1, locked: false,
+              fn: (x) => -Math.cos(x),
+              xMin: -3.6, xMax: 3.6, yMin: -1.5, yMax: 1.5,
+              formula: "f(x) = −cos(x)"
+            },
+            {
+              id: "s3-r0-c2", row: 0, col: 2, locked: false,
+              fn: (x) => Math.exp(-x) + x,
+              xMin: -1.8, xMax: 2.8, yMin: -0.5, yMax: 5.5,
+              formula: "f(x) = e<sup>−x</sup> + x"
+            }
+          ],
+          // Row 1: f'(x)
+          [
+            {
+              id: "s3-r1-c0", row: 1, col: 0, locked: false,
+              fn: (x) => 1 / x,
+              xMin: -0.5, xMax: 4.2, plotMin: 0.08, yMin: -1, yMax: 5,
+              formula: "f'(x) = 1/x"
+            },
+            {
+              id: "s3-r1-c1", row: 1, col: 1, locked: true,
+              fn: (x) => Math.sin(x),
+              xMin: -3.6, xMax: 3.6, yMin: -1.5, yMax: 1.5,
+              formula: "f'(x) = sin(x)"
+            },
+            {
+              id: "s3-r1-c2", row: 1, col: 2, locked: false,
+              fn: (x) => 1 - Math.exp(-x),
+              xMin: -1.8, xMax: 2.8, yMin: -4, yMax: 2.2,
+              formula: "f'(x) = 1 − e<sup>−x</sup>"
+            }
+          ],
+          // Row 2: f''(x)
+          [
+            {
+              id: "s3-r2-c0", row: 2, col: 0, locked: false,
+              fn: (x) => -1 / (x * x),
+              xMin: -0.5, xMax: 4.2, plotMin: 0.08, yMin: -5, yMax: 1,
+              formula: "f''(x) = −1/x<sup>2</sup>"
+            },
+            {
+              id: "s3-r2-c1", row: 2, col: 1, locked: false,
+              fn: (x) => Math.cos(x),
+              xMin: -3.6, xMax: 3.6, yMin: -1.5, yMax: 1.5,
+              formula: "f''(x) = cos(x)"
+            },
+            {
+              id: "s3-r2-c2", row: 2, col: 2, locked: true,
+              fn: (x) => Math.exp(-x),
+              xMin: -1.8, xMax: 2.8, yMin: -1, yMax: 5.5,
+              formula: "f''(x) = e<sup>−x</sup>"
+            }
+          ]
+        ]
+      },
+      {
+        id: 4,
+        name: "Set 5: Mixed Challenge",
+        cells: [
+          // Row 0: f(x)
+          [
+            {
+              id: "s4-r0-c0", row: 0, col: 0, locked: true,
+              fn: (x) => Math.atan(x),
+              xMin: -4.2, xMax: 4.2, yMin: -2.0, yMax: 2.0,
+              formula: "f(x) = arctan(x)"
+            },
+            {
+              id: "s4-r0-c1", row: 0, col: 1, locked: false,
+              fn: (x) => Math.sqrt(x),
+              xMin: -0.5, xMax: 4.2, plotMin: 0, yMin: -0.5, yMax: 2.5,
+              formula: "f(x) = √x"
+            },
+            {
+              id: "s4-r0-c2", row: 0, col: 2, locked: false,
+              fn: (x) => Math.pow(x, 3) - 3 * x * x,
+              xMin: -1.4, xMax: 3.4, yMin: -5.5, yMax: 3.5,
+              formula: "f(x) = x<sup>3</sup> − 3x<sup>2</sup>"
+            }
+          ],
+          // Row 1: f'(x)
+          [
+            {
+              id: "s4-r1-c0", row: 1, col: 0, locked: false,
+              fn: (x) => 1 / (1 + x * x),
+              xMin: -4.2, xMax: 4.2, yMin: -0.3, yMax: 1.3,
+              formula: "f'(x) = 1 / (1 + x<sup>2</sup>)"
+            },
+            {
+              id: "s4-r1-c1", row: 1, col: 1, locked: true,
+              fn: (x) => 1 / (2 * Math.sqrt(x)),
+              xMin: -0.5, xMax: 4.2, plotMin: 0.04, yMin: -0.5, yMax: 3.0,
+              formula: "f'(x) = 1 / (2√x)"
+            },
+            {
+              id: "s4-r1-c2", row: 1, col: 2, locked: false,
+              fn: (x) => 3 * x * x - 6 * x,
+              xMin: -1.4, xMax: 3.4, yMin: -4.5, yMax: 6.0,
+              formula: "f'(x) = 3x<sup>2</sup> − 6x"
+            }
+          ],
+          // Row 2: f''(x)
+          [
+            {
+              id: "s4-r2-c0", row: 2, col: 0, locked: false,
+              fn: (x) => (-2 * x) / Math.pow(1 + x * x, 2),
+              xMin: -4.2, xMax: 4.2, yMin: -0.9, yMax: 0.9,
+              formula: "f''(x) = −2x / (1 + x<sup>2</sup>)<sup>2</sup>"
+            },
+            {
+              id: "s4-r2-c1", row: 2, col: 1, locked: false,
+              fn: (x) => -1 / (4 * x * Math.sqrt(x)),
+              xMin: -0.5, xMax: 4.2, plotMin: 0.04, yMin: -3.5, yMax: 0.5,
+              formula: "f''(x) = −1 / (4x√x)"
+            },
+            {
+              id: "s4-r2-c2", row: 2, col: 2, locked: true,
+              fn: (x) => 6 * x - 6,
+              xMin: -1.4, xMax: 3.4, yMin: -10, yMax: 10,
+              formula: "f''(x) = 6x − 6"
+            }
+          ]
+        ]
+      }
+    ];
+
+    const ROW_LABELS = ["f(x)", "f'(x)", "f''(x)"];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    let currentSetIndex = 0;
+    // Track which sets have been completed to display green checkmarks on tabs
+    let completedSets = new Set();
+    // placements["r-c"] = cardId or null (for unlocked cells)
+    let placements = {};
+    // bankCards = array of cardIds currently in the bank
+    let bankCards = [];
+    // checkStatus["r-c"] = "correct" | "incorrect" | null
+    let checkStatus = {};
+    // Click-to-select state: { cardId, source: "bank" | "r-c" } or null
+    let selectedItem = null;
+    // Drag state: { cardId, source: "bank" | "r-c" } or null
+    let draggedItem = null;
+    // Whether all 6 are solved & whether formulas are revealed
+    let isSolved = false;
+    let showFormulas = false;
+
+    // Quick lookup map for cards in the active set
+    let cardLookup = {};
+
+    // =========================================================================
+    // 3. SVG GRAPH GENERATOR (Crisp, No Numbers, Accurate Origin)
+    // =========================================================================
+    function createGraphSVG(card) {
+      const W = 200;
+      const H = 136;
+      const pad = 10;
+      const plotW = W - 2 * pad;
+      const plotH = H - 2 * pad;
+
+      const { fn, xMin, xMax, yMin, yMax, id } = card;
+      const sampleStart = card.plotMin !== undefined ? card.plotMin : xMin;
+
+      // Coordinate mapping functions
+      const mapX = (x) => pad + ((x - xMin) / (xMax - xMin)) * plotW;
+      const mapY = (y) => pad + ((yMax - y) / (yMax - yMin)) * plotH;
+
+      // Accurate origin positions
+      const xAxisY = mapY(0);
+      const yAxisX = mapX(0);
+
+      // Sample 200 points smoothly across the valid plotting domain
+      const samples = 200;
+      let pathD = "";
+      let penDown = false;
+
+      for (let i = 0; i <= samples; i++) {
+        const x = sampleStart + (i / samples) * (xMax - sampleStart);
+        const y = fn(x);
+        if (!Number.isFinite(y)) {
+          penDown = false;
+          continue;
+        }
+        const px = mapX(x);
+        const py = mapY(y);
+        // Clamp extreme out-of-bounds y slightly outside viewBox to avoid huge SVG coords
+        const clampedPy = Math.max(-H, Math.min(2 * H, py));
+        if (!penDown) {
+          pathD += `M ${px.toFixed(2)} ${clampedPy.toFixed(2)}`;
+          penDown = true;
+        } else {
+          pathD += ` L ${px.toFixed(2)} ${clampedPy.toFixed(2)}`;
+        }
+      }
+
+      const clipId = `clip-${id}`;
+
+      // Build axes with small arrowheads (only if within bounds)
+      let axesMarkup = "";
+      // X-axis (y = 0)
+      if (yMin <= 0 && yMax >= 0) {
+        const y0 = xAxisY.toFixed(2);
+        axesMarkup += `
+          <line x1="${pad}" y1="${y0}" x2="${W - pad}" y2="${y0}" stroke="#94a3b8" stroke-width="1.4" />
+          <polygon points="${W - pad + 1},${y0} ${W - pad - 5},${(xAxisY - 3).toFixed(2)} ${W - pad - 5},${(xAxisY + 3).toFixed(2)}" fill="#94a3b8" />
+          <polygon points="${pad - 1},${y0} ${pad + 5},${(xAxisY - 3).toFixed(2)} ${pad + 5},${(xAxisY + 3).toFixed(2)}" fill="#94a3b8" />
+        `;
+      }
+      // Y-axis (x = 0)
+      if (xMin <= 0 && xMax >= 0) {
+        const x0 = yAxisX.toFixed(2);
+        axesMarkup += `
+          <line x1="${x0}" y1="${pad}" x2="${x0}" y2="${H - pad}" stroke="#94a3b8" stroke-width="1.4" />
+          <polygon points="${x0},${pad - 1} ${(yAxisX - 3).toFixed(2)},${pad + 5} ${(yAxisX + 3).toFixed(2)},${pad + 5}" fill="#94a3b8" />
+          <polygon points="${x0},${H - pad + 1} ${(yAxisX - 3).toFixed(2)},${H - pad - 5} ${(yAxisX + 3).toFixed(2)},${H - pad - 5}" fill="#94a3b8" />
+        `;
+      }
+
+      return `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full h-full block" aria-hidden="true">
+          <defs>
+            <clipPath id="${clipId}">
+              <rect x="${pad - 2}" y="${pad - 2}" width="${plotW + 4}" height="${plotH + 4}" />
+            </clipPath>
+          </defs>
+          ${axesMarkup}
+          <path d="${pathD}" fill="none" stroke="#4338ca" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" clip-path="url(#${clipId})" />
+        </svg>
+      `;
+    }
+
+    // =========================================================================
+    // 4. INITIALIZATION & SET MANAGEMENT
+    // =========================================================================
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function selectSet(index) {
+      currentSetIndex = index;
+      const set = PUZZLE_SETS[currentSetIndex];
+
+      cardLookup = {};
+      placements = {};
+      checkStatus = {};
+      selectedItem = null;
+      draggedItem = null;
+      isSolved = false;
+      showFormulas = false;
+
+      const movableIds = [];
+
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          const cell = set.cells[r][c];
+          cardLookup[cell.id] = cell;
+          const key = `${r}-${c}`;
+          if (cell.locked) {
+            placements[key] = cell.id;
+          } else {
+            placements[key] = null;
+            movableIds.push(cell.id);
+          }
+          checkStatus[key] = null;
+        }
+      }
+
+      bankCards = shuffleArray(movableIds);
+      updateTabStyles();
+      updateStatus("neutral", "Place all 6 graphs from the bank into the open grid slots, or click a graph then click a slot.");
+      updateRevealButton();
+      renderAll();
+    }
+
+    function resetCurrentSet() {
+      selectSet(currentSetIndex);
+    }
+
+    function updateTabStyles() {
+      for (let i = 0; i < PUZZLE_SETS.length; i++) {
+        const tab = document.getElementById(`tab-${i}`);
+        const badge = document.getElementById(`badge-${i}`);
+        if (i === currentSetIndex) {
+          tab.className = "set-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5 bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200/80";
+        } else {
+          tab.className = "set-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-200/50";
+        }
+        if (badge) {
+          if (completedSets.has(i)) {
+            badge.classList.remove("hidden");
+            badge.classList.add("inline-flex");
+          } else {
+            badge.classList.add("hidden");
+            badge.classList.remove("inline-flex");
+          }
+        }
+      }
+    }
+
+    function updateStatus(type, message) {
+      const dot = document.getElementById("status-dot");
+      const text = document.getElementById("status-text");
+      text.textContent = message;
+
+      if (type === "success") {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0";
+        text.className = "text-emerald-700 font-semibold";
+      } else if (type === "warning") {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0";
+        text.className = "text-amber-700 font-medium";
+      } else if (type === "error") {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0";
+        text.className = "text-rose-700 font-medium";
+      } else {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-indigo-500 shrink-0";
+        text.className = "text-slate-600 font-medium";
+      }
+    }
+
+    function updateRevealButton() {
+      const btn = document.getElementById("btn-reveal");
+      if (isSolved) {
+        btn.classList.remove("hidden");
+        btn.textContent = showFormulas ? "Hide Formulas" : "Reveal Formulas";
+      } else {
+        btn.classList.add("hidden");
+      }
+    }
+
+    function toggleFormulas() {
+      if (!isSolved) return;
+      showFormulas = !showFormulas;
+      updateRevealButton();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 5. CORE MOVE / SWAP LOGIC (Used by both Drag-and-Drop and Click-to-Place)
+    // =========================================================================
+    function moveCard(cardId, source, target) {
+      if (source === target) {
+        selectedItem = null;
+        renderAll();
+        return;
+      }
+
+      // Target is a grid slot ("r-c")
+      if (target !== "bank") {
+        const [tr, tc] = target.split("-").map(Number);
+        if (PUZZLE_SETS[currentSetIndex].cells[tr][tc].locked) return;
+
+        const existingCardId = placements[target];
+
+        // Clear check highlights on involved slots
+        checkStatus[target] = null;
+        if (source !== "bank") {
+          checkStatus[source] = null;
+        }
+
+        if (source === "bank") {
+          // Remove dragged card from bank
+          bankCards = bankCards.filter((id) => id !== cardId);
+          // If target slot already had a card, return that card to the bank
+          if (existingCardId) {
+            bankCards.push(existingCardId);
+          }
+          placements[target] = cardId;
+        } else {
+          // Moving or swapping between two grid slots
+          placements[target] = cardId;
+          placements[source] = existingCardId || null;
+        }
+      } else {
+        // Target is "bank"
+        if (source !== "bank") {
+          checkStatus[source] = null;
+          placements[source] = null;
+          if (!bankCards.includes(cardId)) {
+            bankCards.push(cardId);
+          }
+        }
+      }
+
+      // Reset solved state if user moves a card after solving
+      if (isSolved) {
+        isSolved = false;
+        showFormulas = false;
+        updateRevealButton();
+      }
+
+      selectedItem = null;
+      renderAll();
+    }
+
+    // =========================================================================
+    // 6. DRAG & DROP HANDLERS
+    // =========================================================================
+    function handleCardDragStart(e, cardId, source) {
+      draggedItem = { cardId, source };
+      selectedItem = null;
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", JSON.stringify(draggedItem));
+      setTimeout(() => {
+        e.target.classList.add("dragging");
+      }, 0);
+    }
+
+    function handleCardDragEnd(e) {
+      e.target.classList.remove("dragging");
+      draggedItem = null;
+      document.querySelectorAll(".drag-over").forEach((el) => el.classList.remove("drag-over"));
+      document.getElementById("bank-container").classList.remove("bank-drop-over");
+    }
+
+    function handleSlotDragOver(e, slotKey) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      const slotEl = document.getElementById(`slot-${slotKey}`);
+      if (slotEl) slotEl.classList.add("drag-over");
+    }
+
+    function handleSlotDragLeave(e, slotKey) {
+      const slotEl = document.getElementById(`slot-${slotKey}`);
+      if (slotEl) slotEl.classList.remove("drag-over");
+    }
+
+    function handleSlotDrop(e, slotKey) {
+      e.preventDefault();
+      const slotEl = document.getElementById(`slot-${slotKey}`);
+      if (slotEl) slotEl.classList.remove("drag-over");
+
+      let data = draggedItem;
+      if (!data) {
+        try {
+          data = JSON.parse(e.dataTransfer.getData("text/plain"));
+        } catch {
+          return;
+        }
+      }
+      if (data && data.cardId) {
+        moveCard(data.cardId, data.source, slotKey);
+      }
+    }
+
+    function handleBankDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      document.getElementById("bank-container").classList.add("bank-drop-over");
+    }
+
+    function handleBankDragLeave(e) {
+      document.getElementById("bank-container").classList.remove("bank-drop-over");
+    }
+
+    function handleBankDrop(e) {
+      e.preventDefault();
+      document.getElementById("bank-container").classList.remove("bank-drop-over");
+      let data = draggedItem;
+      if (!data) {
+        try {
+          data = JSON.parse(e.dataTransfer.getData("text/plain"));
+        } catch {
+          return;
+        }
+      }
+      if (data && data.cardId && data.source !== "bank") {
+        moveCard(data.cardId, data.source, "bank");
+      }
+    }
+
+    // =========================================================================
+    // 7. CLICK-TO-SELECT & CLICK-TO-PLACE HANDLERS (Touch & Chromebook friendly)
+    // =========================================================================
+    function handleCardClick(e, cardId, source) {
+      e.stopPropagation();
+
+      // If another card is already selected and we clicked a card inside a grid slot, swap them!
+      if (selectedItem && selectedItem.cardId !== cardId && source !== "bank") {
+        moveCard(selectedItem.cardId, selectedItem.source, source);
+        return;
+      }
+
+      // Toggle selection
+      if (selectedItem && selectedItem.cardId === cardId) {
+        selectedItem = null;
+      } else {
+        selectedItem = { cardId, source };
+      }
+      renderAll();
+    }
+
+    function handleSlotClick(slotKey) {
+      if (!selectedItem) return;
+      moveCard(selectedItem.cardId, selectedItem.source, slotKey);
+    }
+
+    function handleBankClick(e) {
+      // Only trigger if clicking the bank container itself (not a card inside it)
+      if (selectedItem && selectedItem.source !== "bank") {
+        moveCard(selectedItem.cardId, selectedItem.source, "bank");
+      }
+    }
+
+    // =========================================================================
+    // 8. CHECK ANSWERS
+    // =========================================================================
+    function checkAnswers() {
+      const set = PUZZLE_SETS[currentSetIndex];
+      let correctCount = 0;
+      let emptyCount = 0;
+
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          const cell = set.cells[r][c];
+          if (cell.locked) continue;
+
+          const key = `${r}-${c}`;
+          const placedId = placements[key];
+
+          if (!placedId) {
+            emptyCount++;
+            checkStatus[key] = null;
+          } else if (placedId === cell.id) {
+            correctCount++;
+            checkStatus[key] = "correct";
+          } else {
+            checkStatus[key] = "incorrect";
+          }
+        }
+      }
+
+      selectedItem = null;
+
+      if (correctCount === 6) {
+        isSolved = true;
+        completedSets.add(currentSetIndex);
+        updateTabStyles();
+        updateStatus("success", "6 of 6 correct! Fantastic work — every column matches f(x), f'(x), and f''(x).");
+        updateRevealButton();
+      } else if (emptyCount > 0) {
+        isSolved = false;
+        showFormulas = false;
+        updateRevealButton();
+        const placedCount = 6 - emptyCount;
+        updateStatus(
+          "warning",
+          `${correctCount} of ${placedCount} placed graphs correct (${emptyCount} slot${emptyCount === 1 ? "" : "s"} still empty). Keep going!`
+        );
+      } else {
+        isSolved = false;
+        showFormulas = false;
+        updateRevealButton();
+        updateStatus(
+          "error",
+          `${correctCount} of 6 correct — adjust the red-highlighted graphs and check again!`
+        );
+      }
+
+      renderAll();
+    }
+
+    // =========================================================================
+    // 9. RENDERING
+    // =========================================================================
+    function renderAll() {
+      renderGrid();
+      renderBank();
+    }
+
+    function renderGrid() {
+      const set = PUZZLE_SETS[currentSetIndex];
+      const container = document.getElementById("grid-container");
+      let html = "";
+
+      for (let r = 0; r < 3; r++) {
+        html += `<div class="grid grid-cols-[3.25rem_1fr_1fr_1fr] sm:grid-cols-[4rem_1fr_1fr_1fr] gap-2 sm:gap-3 items-stretch">`;
+
+        // Row Header
+        html += `
+          <div class="flex items-center justify-center bg-slate-100/90 border border-slate-200/70 rounded-xl px-1">
+            <span class="math-font text-base sm:text-lg font-bold text-slate-700">${ROW_LABELS[r]}</span>
+          </div>
+        `;
+
+        // 3 Columns
+        for (let c = 0; c < 3; c++) {
+          const cell = set.cells[r][c];
+          const key = `${r}-${c}`;
+          const placedId = placements[key];
+          const status = checkStatus[key];
+
+          if (cell.locked) {
+            // Pre-filled diagonal cell (Locked)
+            html += `
+              <div class="relative rounded-xl border-2 border-indigo-200 bg-indigo-50/45 p-1.5 flex flex-col justify-between aspect-[200/146] shadow-xs">
+                <span class="absolute top-1.5 left-1.5 z-10 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-700 border border-indigo-200/80">
+                  Given
+                </span>
+                <div class="w-full h-full flex items-center justify-center">
+                  ${createGraphSVG(cell)}
+                </div>
+                ${showFormulas ? `<div class="text-center text-[11px] font-semibold text-indigo-900 bg-white/90 rounded-md py-0.5 px-1 mt-0.5 border border-indigo-100 truncate">${cell.formula}</div>` : ""}
+              </div>
+            `;
+          } else {
+            // Unlocked Drop Zone
+            let borderClasses = "border-2 border-dashed border-slate-300 bg-slate-50/70 hover:border-indigo-300";
+            let badgeHtml = "";
+
+            if (placedId) {
+              if (status === "correct") {
+                borderClasses = "border-2 border-emerald-500 bg-emerald-50/35 shadow-sm";
+                badgeHtml = `
+                  <span class="absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-bold shadow-xs" title="Correct">
+                    ✓
+                  </span>
+                `;
+              } else if (status === "incorrect") {
+                borderClasses = "border-2 border-rose-500 bg-rose-50/35 shadow-sm";
+                badgeHtml = `
+                  <span class="absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center text-xs font-bold shadow-xs" title="Try again">
+                    ✕
+                  </span>
+                `;
+              } else {
+                borderClasses = "border-2 border-slate-300 bg-white shadow-xs";
+              }
+            } else if (selectedItem) {
+              borderClasses = "border-2 border-dashed border-indigo-400 bg-indigo-50/40 cursor-pointer";
+            }
+
+            const isSelected = selectedItem && selectedItem.source === key;
+            const selectedRing = isSelected ? "ring-2 ring-indigo-500 ring-offset-1 border-indigo-500" : "";
+
+            html += `
+              <div id="slot-${key}"
+                   class="drop-slot relative rounded-xl p-1.5 flex flex-col justify-between aspect-[200/146] ${borderClasses} ${selectedRing}"
+                   ondragover="handleSlotDragOver(event, '${key}')"
+                   ondragleave="handleSlotDragLeave(event, '${key}')"
+                   ondrop="handleSlotDrop(event, '${key}')"
+                   onclick="handleSlotClick('${key}')">
+                ${badgeHtml}
+                ${
+                  placedId
+                    ? (() => {
+                        const placedCard = cardLookup[placedId];
+                        return `
+                          <div class="graph-card snap-anim w-full h-full flex flex-col justify-between cursor-grab active:cursor-grabbing"
+                               draggable="true"
+                               ondragstart="handleCardDragStart(event, '${placedId}', '${key}')"
+                               ondragend="handleCardDragEnd(event)"
+                               onclick="handleCardClick(event, '${placedId}', '${key}')">
+                            <div class="w-full h-full flex items-center justify-center">
+                              ${createGraphSVG(placedCard)}
+                            </div>
+                            ${showFormulas ? `<div class="text-center text-[11px] font-semibold text-slate-800 bg-slate-100/95 rounded-md py-0.5 px-1 mt-0.5 border border-slate-200 truncate">${placedCard.formula}</div>` : ""}
+                          </div>
+                        `;
+                      })()
+                    : `
+                      <div class="w-full h-full flex items-center justify-center pointer-events-none">
+                        <span class="text-xs font-medium text-slate-400">${selectedItem ? "Tap to place" : "Drop here"}</span>
+                      </div>
+                    `
+                }
+              </div>
+            `;
+          }
+        }
+
+        html += `</div>`;
+      }
+
+      container.innerHTML = html;
+    }
+
+    function renderBank() {
+      const container = document.getElementById("bank-container");
+      const counter = document.getElementById("bank-counter");
+      counter.textContent = `${bankCards.length} remaining`;
+
+      if (bankCards.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-2 flex flex-col items-center justify-center py-12 text-center text-slate-400">
+            <span class="text-sm font-semibold text-slate-500">All graphs placed!</span>
+            <span class="text-xs mt-1">Click <strong>Check Answers</strong> above, or drag a graph back here.</span>
+          </div>
+        `;
+        return;
+      }
+
+      let html = "";
+      for (const cardId of bankCards) {
+        const card = cardLookup[cardId];
+        const isSelected = selectedItem && selectedItem.cardId === cardId;
+        const selectedClasses = isSelected
+          ? "ring-2 ring-indigo-500 ring-offset-1 border-indigo-500 bg-indigo-50/30 shadow-md"
+          : "border-slate-200 bg-white hover:border-indigo-300 hover:shadow-md";
+
+        html += `
+          <div class="graph-card snap-anim rounded-xl border-2 p-1.5 aspect-[200/146] flex items-center justify-center cursor-grab active:cursor-grabbing shadow-xs ${selectedClasses}"
+               draggable="true"
+               ondragstart="handleCardDragStart(event, '${cardId}', 'bank')"
+               ondragend="handleCardDragEnd(event)"
+               onclick="handleCardClick(event, '${cardId}', 'bank')">
+            ${createGraphSVG(card)}
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    // =========================================================================
+    // 10. BOOTSTRAP ON LOAD
+    // =========================================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      selectSet(0);
+    });
+  </script>
+</body>
+</html>
