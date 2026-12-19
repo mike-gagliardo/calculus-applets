@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gradient Visualizer Playground</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js (r128) for 3D Surface Visualization -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Inter & Crimson Pro for math notation -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,600;1,600;1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .math-font {
+      font-family: 'Crimson Pro', Georgia, serif;
+      font-style: italic;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    #canvas-3d {
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-3d:active {
+      cursor: grabbing;
+    }
+    #canvas-2d {
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- SLIM HEADER WITH COLLAPSIBLE INSTRUCTIONS                             -->
+  <!-- ===================================================================== -->
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white font-bold text-base shadow-xs math-font shrink-0">
+          ∇f
+        </span>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">
+            Gradient Visualizer Playground
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-500 hidden sm:block">
+            Explore how <span class="math-font font-semibold text-slate-700">∇f(x, y)</span> relates to level curves and the 3D surface <span class="math-font font-semibold text-slate-700">z = f(x, y)</span>.
+          </p>
+        </div>
+      </div>
+
+      <!-- Collapsible Instructions Toggle -->
+      <button id="btn-instructions" onclick="toggleInstructions()" aria-expanded="false" aria-controls="instructions-panel"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0">
+        <span id="instructions-btn-label">Instructions</span>
+        <svg id="instructions-chevron" class="w-3.5 h-3.5 text-slate-500 transition-transform duration-150" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Collapsible Instructions Drawer -->
+    <div id="instructions-panel" class="hidden border-t border-slate-100 bg-slate-50/80">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 text-xs text-slate-600 leading-relaxed grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div>
+          <span class="font-bold text-slate-800">1. Drag on the 2D Contour Map:</span> Move the point <span class="math-font font-semibold">(x₀, y₀)</span> around the <span class="math-font">xy</span>-plane. Notice that <span class="math-font font-semibold text-orange-600">∇f</span> is always perpendicular to the highlighted level curve.
+        </div>
+        <div>
+          <span class="font-bold text-slate-800">2. Orbit the 3D Surface:</span> Click and drag (or touch-drag) the 3D graph to rotate it, and scroll to zoom. Watch how <span class="math-font font-semibold text-orange-600">∇f</span> lives in the <span class="math-font">xy</span>-plane and points toward steepest ascent.
+        </div>
+        <div>
+          <span class="font-bold text-slate-800">3. Compare Steepness:</span> Where contour lines are packed tightly together, the 3D surface is steeper and the gradient vector <span class="math-font font-semibold text-orange-600">∇f</span> grows longer!
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN WORKSPACE                                                        -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-3.5 flex flex-col gap-3">
+
+    <!-- Function Selector Bar -->
+    <section class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 bg-white border border-slate-200 rounded-2xl p-2 shadow-xs">
+      <nav aria-label="Function Presets" class="flex flex-nowrap sm:flex-wrap items-center gap-1 overflow-x-auto no-scrollbar">
+        <button id="fn-tab-0" onclick="selectFunction(0)" class="fn-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer">
+          1. Paraboloid Bowl
+        </button>
+        <button id="fn-tab-1" onclick="selectFunction(1)" class="fn-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer">
+          2. Gaussian Peak
+        </button>
+        <button id="fn-tab-2" onclick="selectFunction(2)" class="fn-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer">
+          3. Saddle
+        </button>
+        <button id="fn-tab-3" onclick="selectFunction(3)" class="fn-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer">
+          4. Tilted Ellipse
+        </button>
+        <button id="fn-tab-4" onclick="selectFunction(4)" class="fn-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer">
+          5. Peak &amp; Valley
+        </button>
+        <button id="fn-tab-5" onclick="selectFunction(5)" class="fn-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer">
+          6. Egg Carton
+        </button>
+      </nav>
+
+      <!-- Active Formula Pill -->
+      <div class="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-50/80 border border-indigo-100 text-indigo-900 text-xs sm:text-sm font-semibold self-start md:self-auto">
+        <span id="formula-display" class="math-font text-base">f(x, y) = 0.25(x² + y²)</span>
+      </div>
+    </section>
+
+    <!-- Primary Two-Box Interactive Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+      <!-- MAIN BOX (LEFT): 3D Graph of z = f(x, y) in R^3 -->
+      <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-3 shadow-xs flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-0.5">
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-bold text-slate-900">
+              3D Surface in <span class="math-font text-base">ℝ³</span>
+            </h2>
+            <span class="text-[11px] font-medium text-slate-500 hidden sm:inline">Drag to orbit · Scroll to zoom</span>
+          </div>
+
+          <!-- 3D View Controls -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200/80 text-[11px] font-semibold text-slate-700 cursor-pointer select-none hover:bg-slate-200/60 transition-colors">
+              <input id="toggle-ascent" type="checkbox" checked onchange="updateOverlays()" class="accent-emerald-600 rounded cursor-pointer" />
+              <span>Steepest Ascent</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200/80 text-[11px] font-semibold text-slate-700 cursor-pointer select-none hover:bg-slate-200/60 transition-colors">
+              <input id="toggle-translucent" type="checkbox" checked onchange="updateSurfaceOpacity()" class="accent-indigo-600 rounded cursor-pointer" />
+              <span>See-Through</span>
+            </label>
+            <button onclick="resetCamera()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 active:bg-slate-100 transition-colors cursor-pointer">
+              Reset View
+            </button>
+          </div>
+        </div>
+
+        <!-- 3D WebGL Container -->
+        <div id="container-3d" class="relative w-full h-[340px] sm:h-[420px] lg:h-[460px] rounded-xl overflow-hidden bg-slate-900 border border-slate-200">
+          <canvas id="canvas-3d"></canvas>
+
+          <!-- Compact 3D Legend Overlay -->
+          <div class="pointer-events-none absolute bottom-2.5 left-2.5 bg-slate-900/75 backdrop-blur-xs text-slate-100 rounded-xl px-2.5 py-1.5 text-[11px] flex flex-wrap items-center gap-x-3 gap-y-1 border border-slate-700/80">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block"></span>
+              <span><span class="math-font font-semibold">∇f</span> (in <span class="math-font">xy</span>-plane)</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>
+              <span>Steepest Ascent Tangent</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-0.5 bg-white inline-block"></span>
+              <span>Active Level Curve</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECOND BOX (RIGHT): 2D xy-plane Contour Plot + Interactive Gradient Vector -->
+      <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-3 shadow-xs flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-0.5">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">
+              2D Contour Map (<span class="math-font text-base">xy</span>-plane)
+            </h2>
+          </div>
+
+          <!-- 2D Overlay Toggles -->
+          <div class="flex items-center gap-1.5">
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200/80 text-[11px] font-semibold text-slate-700 cursor-pointer select-none hover:bg-slate-200/60 transition-colors">
+              <input id="toggle-field" type="checkbox" onchange="render2D()" class="accent-indigo-600 rounded cursor-pointer" />
+              <span>Vector Field</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200/80 text-[11px] font-semibold text-slate-700 cursor-pointer select-none hover:bg-slate-200/60 transition-colors">
+              <input id="toggle-tangent2d" type="checkbox" checked onchange="render2D()" class="accent-indigo-600 rounded cursor-pointer" />
+              <span>90° Tangent</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Strictly 1:1 Square Container so Orthogonality is Visually Exact -->
+        <div class="flex-1 flex items-center justify-center">
+          <div id="container-2d" class="relative w-full max-w-[460px] aspect-square rounded-xl overflow-hidden bg-slate-50 border border-slate-200 shadow-inner">
+            <canvas id="canvas-2d"></canvas>
+            <!-- Subtle Drag Prompt -->
+            <div class="pointer-events-none absolute top-2 right-2 bg-white/90 backdrop-blur-xs text-slate-700 border border-slate-200/90 rounded-lg px-2 py-1 text-[11px] font-semibold shadow-xs">
+              Drag the <span class="text-orange-600 font-bold">●</span> point
+            </div>
+          </div>
+        </div>
+
+        <!-- Colorbar Scale -->
+        <div class="mt-2.5 flex items-center gap-2 text-[11px] font-semibold text-slate-500 px-1">
+          <span id="cbar-min">Low z</span>
+          <div class="flex-1 h-2.5 rounded-full border border-slate-200"
+               style="background: linear-gradient(90deg, #1e3a8a 0%, #0284c7 25%, #10b981 50%, #f59e0b 75%, #e11d48 100%);"></div>
+          <span id="cbar-max">High z</span>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Live Mathematical Readout Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div class="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 shadow-xs">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Base Point (x₀, y₀)</div>
+        <div id="readout-point" class="text-sm sm:text-base font-bold text-slate-800 mt-0.5 font-mono">(1.00, 0.80)</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 shadow-xs">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Height z = f(x₀, y₀)</div>
+        <div id="readout-z" class="text-sm sm:text-base font-bold text-indigo-700 mt-0.5 font-mono">0.41</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 shadow-xs">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-orange-500">Gradient ∇f = ⟨fₓ, fᵧ⟩</div>
+        <div id="readout-grad" class="text-sm sm:text-base font-bold text-orange-600 mt-0.5 font-mono">⟨0.50, 0.40⟩</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 shadow-xs">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-600">Max Rate of Change ‖∇f‖</div>
+        <div id="readout-mag" class="text-sm sm:text-base font-bold text-emerald-700 mt-0.5 font-mono">0.64</div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. MATHEMATICAL DOMAIN & CURATED 2-VARIABLE FUNCTIONS
+    // =========================================================================
+    const DOMAIN = 3.0; // Domain is [-3, 3] x [-3, 3]
+    const GRID_N = 64;  // Resolution for 3D mesh and 2D marching squares
+
+    const FUNCTIONS = [
+      {
+        name: "Paraboloid Bowl",
+        formulaHTML: "f(x, y) = 0.25(x<sup>2</sup> + y<sup>2</sup>)",
+        f: (x, y) => 0.25 * (x * x + y * y),
+        fx: (x, y) => 0.5 * x,
+        fy: (x, y) => 0.5 * y,
+        zMin: 0,
+        zMax: 4.5,
+        zScale3D: 0.72,
+        contourCount: 12,
+        startPt: { x: 1.3, y: 1.0 }
+      },
+      {
+        name: "Gaussian Peak",
+        formulaHTML: "f(x, y) = 2.6 e<sup>−0.32(x² + y²)</sup>",
+        f: (x, y) => 2.6 * Math.exp(-0.32 * (x * x + y * y)),
+        fx: (x, y) => 2.6 * (-0.64 * x) * Math.exp(-0.32 * (x * x + y * y)),
+        fy: (x, y) => 2.6 * (-0.64 * y) * Math.exp(-0.32 * (x * x + y * y)),
+        zMin: 0,
+        zMax: 2.6,
+        zScale3D: 1.05,
+        contourCount: 11,
+        startPt: { x: 1.4, y: 0.9 }
+      },
+      {
+        name: "Saddle",
+        formulaHTML: "f(x, y) = 0.28(x<sup>2</sup> − y<sup>2</sup>)",
+        f: (x, y) => 0.28 * (x * x - y * y),
+        fx: (x, y) => 0.56 * x,
+        fy: (x, y) => -0.56 * y,
+        zMin: -2.52,
+        zMax: 2.52,
+        zScale3D: 0.85,
+        contourCount: 13,
+        startPt: { x: 1.1, y: 1.2 }
+      },
+      {
+        name: "Tilted Ellipse",
+        formulaHTML: "f(x, y) = 0.16(x<sup>2</sup> + 3y<sup>2</sup> + 1.4xy)",
+        f: (x, y) => 0.16 * (x * x + 3 * y * y + 1.4 * x * y),
+        fx: (x, y) => 0.16 * (2 * x + 1.4 * y),
+        fy: (x, y) => 0.16 * (6 * y + 1.4 * x),
+        zMin: 0,
+        zMax: 5.2,
+        zScale3D: 0.58,
+        contourCount: 13,
+        startPt: { x: 1.5, y: 0.6 }
+      },
+      {
+        name: "Peak & Valley",
+        formulaHTML: "f(x, y) = 2.4e<sup>−0.45((x−1.1)²+y²)</sup> − 2.4e<sup>−0.45((x+1.1)²+y²)</sup>",
+        f: (x, y) => {
+          const e1 = Math.exp(-0.45 * ((x - 1.1) * (x - 1.1) + y * y));
+          const e2 = Math.exp(-0.45 * ((x + 1.1) * (x + 1.1) + y * y));
+          return 2.4 * (e1 - e2);
+        },
+        fx: (x, y) => {
+          const e1 = Math.exp(-0.45 * ((x - 1.1) * (x - 1.1) + y * y));
+          const e2 = Math.exp(-0.45 * ((x + 1.1) * (x + 1.1) + y * y));
+          return 2.4 * (-0.9 * (x - 1.1) * e1 + 0.9 * (x + 1.1) * e2);
+        },
+        fy: (x, y) => {
+          const e1 = Math.exp(-0.45 * ((x - 1.1) * (x - 1.1) + y * y));
+          const e2 = Math.exp(-0.45 * ((x + 1.1) * (x + 1.1) + y * y));
+          return 2.4 * (-0.9 * y * e1 + 0.9 * y * e2);
+        },
+        zMin: -2.4,
+        zMax: 2.4,
+        zScale3D: 0.95,
+        contourCount: 13,
+        startPt: { x: 0.2, y: 1.1 }
+      },
+      {
+        name: "Egg Carton",
+        formulaHTML: "f(x, y) = 1.4 sin(1.1x) cos(1.1y)",
+        f: (x, y) => 1.4 * Math.sin(1.1 * x) * Math.cos(1.1 * y),
+        fx: (x, y) => 1.54 * Math.cos(1.1 * x) * Math.cos(1.1 * y),
+        fy: (x, y) => -1.54 * Math.sin(1.1 * x) * Math.sin(1.1 * y),
+        zMin: -1.4,
+        zMax: 1.4,
+        zScale3D: 1.1,
+        contourCount: 11,
+        startPt: { x: 0.7, y: 0.6 }
+      }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    let currentFnIdx = 0;
+    let pt = { x: 1.3, y: 1.0 }; // Current interactive base point (x0, y0)
+    let isDragging2D = false;
+
+    // Cached scalar field values for fast 60fps marching squares
+    let fieldGrid = []; // (GRID_N + 1) x (GRID_N + 1)
+
+    // Offscreen static 2D background (heatmap + fixed level curves)
+    const static2DCanvas = document.createElement("canvas");
+    const static2DCtx = static2DCanvas.getContext("2d");
+
+    // Visible 2D canvas
+    const canvas2D = document.getElementById("canvas-2d");
+    const ctx2D = canvas2D.getContext("2d");
+
+    // =========================================================================
+    // 3. COLORMAP HELPER (Perceptual Blue -> Teal -> Emerald -> Amber -> Rose)
+    // =========================================================================
+    const COLOR_STOPS = [
+      { t: 0.0,  r: 30,  g: 58,  b: 138 }, // Deep Indigo/Blue
+      { t: 0.25, r: 2,   g: 132, b: 199 }, // Sky Blue
+      { t: 0.50, r: 16,  g: 185, b: 129 }, // Emerald
+      { t: 0.75, r: 245, g: 158, b: 11  }, // Amber
+      { t: 1.0,  r: 225, g: 29,  b: 72  }  // Rose
+    ];
+
+    function sampleColormap(t) {
+      const clamped = Math.max(0, Math.min(1, t));
+      for (let i = 0; i < COLOR_STOPS.length - 1; i++) {
+        const s0 = COLOR_STOPS[i];
+        const s1 = COLOR_STOPS[i + 1];
+        if (clamped >= s0.t && clamped <= s1.t) {
+          const u = (clamped - s0.t) / (s1.t - s0.t);
+          return {
+            r: Math.round(s0.r + u * (s1.r - s0.r)),
+            g: Math.round(s0.g + u * (s1.g - s0.g)),
+            b: Math.round(s0.b + u * (s1.b - s0.b))
+          };
+        }
+      }
+      const last = COLOR_STOPS[COLOR_STOPS.length - 1];
+      return { r: last.r, g: last.g, b: last.b };
+    }
+
+    function zToNorm(z, fnObj) {
+      return (z - fnObj.zMin) / (fnObj.zMax - fnObj.zMin || 1);
+    }
+
+    // =========================================================================
+    // 4. MARCHING SQUARES CONTOUR EXTRACTOR
+    // =========================================================================
+    function computeFieldGrid() {
+      const fnObj = FUNCTIONS[currentFnIdx];
+      fieldGrid = [];
+      for (let j = 0; j <= GRID_N; j++) {
+        const row = new Float32Array(GRID_N + 1);
+        const y = -DOMAIN + (j / GRID_N) * (2 * DOMAIN);
+        for (let i = 0; i <= GRID_N; i++) {
+          const x = -DOMAIN + (i / GRID_N) * (2 * DOMAIN);
+          row[i] = fnObj.f(x, y);
+        }
+        fieldGrid.push(row);
+      }
+    }
+
+    /**
+     * Extracts line segments [[x1, y1, x2, y2], ...] for a given level z = level
+     * using marching squares over the cached scalar field.
+     */
+    function extractContourSegments(level) {
+      const segs = [];
+      if (!fieldGrid || fieldGrid.length <= GRID_N) return segs;
+      const step = (2 * DOMAIN) / GRID_N;
+
+      for (let j = 0; j < GRID_N; j++) {
+        const y0 = -DOMAIN + j * step;
+        const y1 = y0 + step;
+        const row0 = fieldGrid[j];
+        const row1 = fieldGrid[j + 1];
+
+        for (let i = 0; i < GRID_N; i++) {
+          const x0 = -DOMAIN + i * step;
+          const x1 = x0 + step;
+
+          const v00 = row0[i] - level;     // bottom-left
+          const v10 = row0[i + 1] - level; // bottom-right
+          const v11 = row1[i + 1] - level; // top-right
+          const v01 = row1[i] - level;     // top-left
+
+          const crossings = [];
+          // Bottom edge
+          if ((v00 < 0 && v10 >= 0) || (v00 >= 0 && v10 < 0)) {
+            const t = v00 / (v00 - v10);
+            crossings.push([x0 + t * step, y0]);
+          }
+          // Right edge
+          if ((v10 < 0 && v11 >= 0) || (v10 >= 0 && v11 < 0)) {
+            const t = v10 / (v10 - v11);
+            crossings.push([x1, y0 + t * step]);
+          }
+          // Top edge
+          if ((v01 < 0 && v11 >= 0) || (v01 >= 0 && v11 < 0)) {
+            const t = v01 / (v01 - v11);
+            crossings.push([x0 + t * step, y1]);
+          }
+          // Left edge
+          if ((v00 < 0 && v01 >= 0) || (v00 >= 0 && v01 < 0)) {
+            const t = v00 / (v00 - v01);
+            crossings.push([x0, y0 + t * step]);
+          }
+
+          if (crossings.length === 2) {
+            segs.push([crossings[0][0], crossings[0][1], crossings[1][0], crossings[1][1]]);
+          } else if (crossings.length === 4) {
+            // Saddle disambiguation using cell center average
+            const center = 0.25 * (v00 + v10 + v11 + v01);
+            if ((center >= 0 && v00 >= 0) || (center < 0 && v00 < 0)) {
+              segs.push([crossings[0][0], crossings[0][1], crossings[1][0], crossings[1][1]]);
+              segs.push([crossings[2][0], crossings[2][1], crossings[3][0], crossings[3][1]]);
+            } else {
+              segs.push([crossings[0][0], crossings[0][1], crossings[3][0], crossings[3][1]]);
+              segs.push([crossings[1][0], crossings[1][1], crossings[2][0], crossings[2][1]]);
+            }
+          }
+        }
+      }
+      return segs;
+    }
+
+    // =========================================================================
+    // 5. THREE.JS 3D SCENE SETUP (Right-Handed Math Coordinates: z is UP!)
+    // =========================================================================
+    let scene, camera, renderer;
+    let surfaceMesh = null;
+    let surfaceWire = null;
+    let activeContour3DSurface = null;
+    let activeContour3DPlane = null;
+
+    // Interactive 3D markers
+    let markerSurfaceSphere, markerBaseSphere, verticalDropLine;
+    let gradArrow3D = null;
+    let ascentArrow3D = null;
+
+    // Orbit camera spherical coordinates (in math space: theta around z, phi elevation)
+    const DEFAULT_CAM = { theta: 0.92, phi: 0.52, radius: 9.2 };
+    let camState = { ...DEFAULT_CAM };
+    let isOrbiting = false;
+    let orbitPrev = { x: 0, y: 0 };
+
+    /**
+     * Converts standard right-handed math (x, y, z) where z is UP
+     * into Three.js world coordinates (x, z, -y).
+     */
+    function mathToThree(x, y, z) {
+      return new THREE.Vector3(x, z, -y);
+    }
+
+    function createAxisLabelSprite(text, colorHex) {
+      const c = document.createElement("canvas");
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext("2d");
+      ctx.font = "italic bold 64px 'Crimson Pro', Georgia, serif";
+      ctx.fillStyle = colorHex;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, 64, 64);
+
+      const tex = new THREE.CanvasTexture(c);
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(0.65, 0.65, 1);
+      return sprite;
+    }
+
+    function initThreeJS() {
+      const container = document.getElementById("container-3d");
+      const canvas = document.getElementById("canvas-3d");
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0f172a); // Rich slate-900
+
+      camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+      updateCameraPosition();
+
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(container.clientWidth, container.clientHeight, false);
+
+      // Lighting
+      const ambient = new THREE.AmbientLight(0xffffff, 0.68);
+      scene.add(ambient);
+
+      const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.65);
+      dirLight1.position.set(6, 10, 5);
+      scene.add(dirLight1);
+
+      const dirLight2 = new THREE.DirectionalLight(0xc7d2fe, 0.35);
+      dirLight2.position.set(-6, -4, -5);
+      scene.add(dirLight2);
+
+      // Subtle xy-plane grid at z = 0
+      const gridHelper = new THREE.GridHelper(DOMAIN * 2, 12, 0x475569, 0x1e293b);
+      scene.add(gridHelper);
+
+      // Semi-transparent xy reference plane
+      const planeGeo = new THREE.PlaneGeometry(DOMAIN * 2, DOMAIN * 2);
+      const planeMat = new THREE.MeshBasicMaterial({
+        color: 0x1e293b,
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const xyPlane = new THREE.Mesh(planeGeo, planeMat);
+      xyPlane.rotation.x = -Math.PI / 2;
+      scene.add(xyPlane);
+
+      // 3D Coordinate Axes (x, y, z)
+      const axisLen = DOMAIN + 0.55;
+      const addAxis = (dirMath, color, labelText, labelPosMath) => {
+        const origin = mathToThree(0, 0, 0);
+        const dir = mathToThree(dirMath[0], dirMath[1], dirMath[2]).normalize();
+        const arrow = new THREE.ArrowHelper(dir, origin, axisLen, color, 0.28, 0.14);
+        scene.add(arrow);
+
+        // Negative side line
+        const negGeo = new THREE.BufferGeometry().setFromPoints([
+          mathToThree(-dirMath[0] * DOMAIN, -dirMath[1] * DOMAIN, -dirMath[2] * (dirMath[2] ? 2.4 : DOMAIN)),
+          origin
+        ]);
+        const negMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.45 });
+        scene.add(new THREE.Line(negGeo, negMat));
+
+        const sprite = createAxisLabelSprite(labelText, "#" + color.toString(16).padStart(6, "0"));
+        sprite.position.copy(mathToThree(labelPosMath[0], labelPosMath[1], labelPosMath[2]));
+        scene.add(sprite);
+      };
+
+      addAxis([1, 0, 0], 0x94a3b8, "x", [axisLen + 0.35, 0, 0]);
+      addAxis([0, 1, 0], 0x94a3b8, "y", [0, axisLen + 0.35, 0]);
+      addAxis([0, 0, 1], 0x94a3b8, "z", [0, 0, axisLen + 0.25]);
+
+      // Interactive 3D point markers
+      const sphereGeo = new THREE.SphereGeometry(0.11, 20, 20);
+      markerSurfaceSphere = new THREE.Mesh(
+        sphereGeo,
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf97316, emissiveIntensity: 0.45 })
+      );
+      scene.add(markerSurfaceSphere);
+
+      markerBaseSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.095, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xf97316 })
+      );
+      scene.add(markerBaseSphere);
+
+      // Dashed vertical drop line from (x0, y0, 0) to (x0, y0, f(x0, y0))
+      const dropGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 1, 0)
+      ]);
+      const dropMat = new THREE.LineDashedMaterial({
+        color: 0xfdba74,
+        dashSize: 0.14,
+        gapSize: 0.09
+      });
+      verticalDropLine = new THREE.Line(dropGeo, dropMat);
+      scene.add(verticalDropLine);
+
+      // Gradient arrow on xy-plane (orange) & Steepest Ascent Tangent arrow on surface (emerald)
+      gradArrow3D = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0xf97316, 0.28, 0.16);
+      scene.add(gradArrow3D);
+
+      ascentArrow3D = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0x34d399, 0.28, 0.16);
+      scene.add(ascentArrow3D);
+
+      setupOrbitControls(canvas);
+    }
+
+    function updateCameraPosition() {
+      const { theta, phi, radius } = camState;
+      const mx = radius * Math.cos(phi) * Math.cos(theta);
+      const my = radius * Math.cos(phi) * Math.sin(theta);
+      const mz = radius * Math.sin(phi);
+      camera.position.copy(mathToThree(mx, my, mz));
+      camera.lookAt(0, 0.25, 0);
+    }
+
+    function resetCamera() {
+      camState = { ...DEFAULT_CAM };
+      updateCameraPosition();
+    }
+
+    function setupOrbitControls(canvas) {
+      // Mouse orbit
+      canvas.addEventListener("mousedown", (e) => {
+        isOrbiting = true;
+        orbitPrev = { x: e.clientX, y: e.clientY };
+      });
+      window.addEventListener("mouseup", () => {
+        isOrbiting = false;
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!isOrbiting) return;
+        const dx = e.clientX - orbitPrev.x;
+        const dy = e.clientY - orbitPrev.y;
+        orbitPrev = { x: e.clientX, y: e.clientY };
+
+        camState.theta -= dx * 0.008;
+        camState.phi = Math.max(-Math.PI / 2 + 0.12, Math.min(Math.PI / 2 - 0.08, camState.phi + dy * 0.008));
+        updateCameraPosition();
+      });
+
+      // Wheel zoom
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        camState.radius = Math.max(4.5, Math.min(16, camState.radius + e.deltaY * 0.006));
+        updateCameraPosition();
+      }, { passive: false });
+
+      // Touch orbit
+      let touchPrev = null;
+      canvas.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 1) {
+          e.preventDefault();
+          touchPrev = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }
+      }, { passive: false });
+
+      canvas.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 1 && touchPrev) {
+          e.preventDefault();
+          const dx = e.touches[0].clientX - touchPrev.x;
+          const dy = e.touches[0].clientY - touchPrev.y;
+          touchPrev = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+
+          camState.theta -= dx * 0.009;
+          camState.phi = Math.max(-Math.PI / 2 + 0.12, Math.min(Math.PI / 2 - 0.08, camState.phi + dy * 0.009));
+          updateCameraPosition();
+        }
+      }, { passive: false });
+
+      canvas.addEventListener("touchend", () => {
+        touchPrev = null;
+      });
+    }
+
+    function buildSurface3D() {
+      const fnObj = FUNCTIONS[currentFnIdx];
+
+      // Dispose previous surface meshes cleanly
+      if (surfaceMesh) {
+        scene.remove(surfaceMesh);
+        surfaceMesh.geometry.dispose();
+        surfaceMesh.material.dispose();
+      }
+      if (surfaceWire) {
+        scene.remove(surfaceWire);
+        surfaceWire.geometry.dispose();
+        surfaceWire.material.dispose();
+      }
+
+      const positions = [];
+      const colors = [];
+      const indices = [];
+
+      for (let j = 0; j <= GRID_N; j++) {
+        const y = -DOMAIN + (j / GRID_N) * (2 * DOMAIN);
+        for (let i = 0; i <= GRID_N; i++) {
+          const x = -DOMAIN + (i / GRID_N) * (2 * DOMAIN);
+          const z = fieldGrid[j][i];
+          const v = mathToThree(x, y, z * fnObj.zScale3D);
+          positions.push(v.x, v.y, v.z);
+
+          const rgb = sampleColormap(zToNorm(z, fnObj));
+          colors.push(rgb.r / 255, rgb.g / 255, rgb.b / 255);
+        }
+      }
+
+      const stride = GRID_N + 1;
+      for (let j = 0; j < GRID_N; j++) {
+        for (let i = 0; i < GRID_N; i++) {
+          const a = j * stride + i;
+          const b = a + 1;
+          const c = (j + 1) * stride + i;
+          const d = c + 1;
+          indices.push(a, b, d);
+          indices.push(a, d, c);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+
+      const isTranslucent = document.getElementById("toggle-translucent").checked;
+      const mat = new THREE.MeshPhongMaterial({
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        shininess: 35,
+        transparent: true,
+        opacity: isTranslucent ? 0.78 : 1.0
+      });
+
+      surfaceMesh = new THREE.Mesh(geo, mat);
+      scene.add(surfaceMesh);
+
+      // Subtle wireframe grid lines along the surface (every 4th grid line)
+      const wirePts = [];
+      for (let j = 0; j <= GRID_N; j += 4) {
+        const y = -DOMAIN + (j / GRID_N) * (2 * DOMAIN);
+        for (let i = 0; i < GRID_N; i++) {
+          const x0 = -DOMAIN + (i / GRID_N) * (2 * DOMAIN);
+          const x1 = -DOMAIN + ((i + 1) / GRID_N) * (2 * DOMAIN);
+          const v0 = mathToThree(x0, y, fieldGrid[j][i] * fnObj.zScale3D + 0.008);
+          const v1 = mathToThree(x1, y, fieldGrid[j][i + 1] * fnObj.zScale3D + 0.008);
+          wirePts.push(v0, v1);
+        }
+      }
+      for (let i = 0; i <= GRID_N; i += 4) {
+        const x = -DOMAIN + (i / GRID_N) * (2 * DOMAIN);
+        for (let j = 0; j < GRID_N; j++) {
+          const y0 = -DOMAIN + (j / GRID_N) * (2 * DOMAIN);
+          const y1 = -DOMAIN + ((j + 1) / GRID_N) * (2 * DOMAIN);
+          const v0 = mathToThree(x, y0, fieldGrid[j][i] * fnObj.zScale3D + 0.008);
+          const v1 = mathToThree(x, y1, fieldGrid[j + 1][i] * fnObj.zScale3D + 0.008);
+          wirePts.push(v0, v1);
+        }
+      }
+
+      const wireGeo = new THREE.BufferGeometry().setFromPoints(wirePts);
+      const wireMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.14 });
+      surfaceWire = new THREE.LineSegments(wireGeo, wireMat);
+      scene.add(surfaceWire);
+    }
+
+    function updateSurfaceOpacity() {
+      if (!surfaceMesh) return;
+      const isTranslucent = document.getElementById("toggle-translucent").checked;
+      surfaceMesh.material.opacity = isTranslucent ? 0.78 : 1.0;
+      surfaceMesh.material.needsUpdate = true;
+    }
+
+    function update3DPointAndVectors(activeSegs) {
+      const fnObj = FUNCTIONS[currentFnIdx];
+      const z0 = fnObj.f(pt.x, pt.y);
+      const gx = fnObj.fx(pt.x, pt.y);
+      const gy = fnObj.fy(pt.x, pt.y);
+      const mag = Math.hypot(gx, gy);
+
+      const posBase = mathToThree(pt.x, pt.y, 0.015);
+      const posSurf = mathToThree(pt.x, pt.y, z0 * fnObj.zScale3D);
+
+      markerBaseSphere.position.copy(posBase);
+      markerSurfaceSphere.position.copy(posSurf);
+
+      // Update vertical drop line
+      const lineAttr = verticalDropLine.geometry.attributes.position;
+      lineAttr.setXYZ(0, posBase.x, posBase.y, posBase.z);
+      lineAttr.setXYZ(1, posSurf.x, posSurf.y, posSurf.z);
+      lineAttr.needsUpdate = true;
+      verticalDropLine.computeLineDistances();
+
+      // Update 3D Gradient Arrow in the xy-plane
+      if (mag > 0.02) {
+        const visualLen = Math.min(2.1, mag * 0.65);
+        const dir3D = mathToThree(gx, gy, 0).normalize();
+        gradArrow3D.visible = true;
+        gradArrow3D.position.copy(posBase);
+        gradArrow3D.setDirection(dir3D);
+        gradArrow3D.setLength(visualLen, Math.min(0.32, visualLen * 0.35), Math.min(0.16, visualLen * 0.2));
+      } else {
+        gradArrow3D.visible = false;
+      }
+
+      // Update Steepest Ascent Tangent Vector on the 3D surface
+      const showAscent = document.getElementById("toggle-ascent").checked;
+      if (showAscent && mag > 0.02) {
+        // Directional derivative in unit gradient direction u = (gx/mag, gy/mag) is mag!
+        // So the tangent vector along the surface is (ux, uy, mag * zScale3D)
+        const ux = gx / mag;
+        const uy = gy / mag;
+        const tangentVec = mathToThree(ux, uy, mag * fnObj.zScale3D).normalize();
+        const visualLen = Math.min(2.1, 0.65 + mag * 0.45);
+        ascentArrow3D.visible = true;
+        ascentArrow3D.position.copy(posSurf);
+        ascentArrow3D.setDirection(tangentVec);
+        ascentArrow3D.setLength(visualLen, Math.min(0.32, visualLen * 0.35), Math.min(0.16, visualLen * 0.2));
+      } else {
+        ascentArrow3D.visible = false;
+      }
+
+      // Update active level curve on the 3D surface and projected on z = 0
+      if (activeContour3DSurface) {
+        scene.remove(activeContour3DSurface);
+        activeContour3DSurface.geometry.dispose();
+        activeContour3DSurface.material.dispose();
+      }
+      if (activeContour3DPlane) {
+        scene.remove(activeContour3DPlane);
+        activeContour3DPlane.geometry.dispose();
+        activeContour3DPlane.material.dispose();
+      }
+
+      if (activeSegs.length > 0) {
+        const surfPts = [];
+        const planePts = [];
+        const zLift = z0 * fnObj.zScale3D + 0.025;
+        for (let i = 0; i < activeSegs.length; i++) {
+          const [x1, y1, x2, y2] = activeSegs[i];
+          surfPts.push(mathToThree(x1, y1, zLift), mathToThree(x2, y2, zLift));
+          planePts.push(mathToThree(x1, y1, 0.015), mathToThree(x2, y2, 0.015));
+        }
+
+        const surfGeo = new THREE.BufferGeometry().setFromPoints(surfPts);
+        activeContour3DSurface = new THREE.LineSegments(
+          surfGeo,
+          new THREE.LineBasicMaterial({ color: 0xffffff })
+        );
+        scene.add(activeContour3DSurface);
+
+        const planeGeo = new THREE.BufferGeometry().setFromPoints(planePts);
+        activeContour3DPlane = new THREE.LineSegments(
+          planeGeo,
+          new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 })
+        );
+        scene.add(activeContour3DPlane);
+      }
+    }
+
+    // =========================================================================
+    // 6. 2D CONTOUR MAP & INTERACTIVE GRADIENT VECTOR
+    // =========================================================================
+    function mathTo2DX(x, w) {
+      return ((x + DOMAIN) / (2 * DOMAIN)) * w;
+    }
+
+    function mathTo2DY(y, h) {
+      return ((DOMAIN - y) / (2 * DOMAIN)) * h;
+    }
+
+    function canvas2DToMath(px, py, w, h) {
+      const x = -DOMAIN + (px / w) * (2 * DOMAIN);
+      const y = DOMAIN - (py / h) * (2 * DOMAIN);
+      return {
+        x: Math.max(-DOMAIN + 0.05, Math.min(DOMAIN - 0.05, x)),
+        y: Math.max(-DOMAIN + 0.05, Math.min(DOMAIN - 0.05, y))
+      };
+    }
+
+    /**
+     * Pre-renders the heatmap and fixed level curves onto an offscreen canvas
+     * so dragging the gradient base point runs at a locked 60fps.
+     */
+    function buildStatic2DContourCache() {
+      const fnObj = FUNCTIONS[currentFnIdx];
+      const w = canvas2D.width;
+      const h = canvas2D.height;
+      if (w === 0 || h === 0) return;
+
+      static2DCanvas.width = w;
+      static2DCanvas.height = h;
+      const ctx = static2DCtx;
+
+      // 1. Soft heatmap via low-res pixel buffer scaled smoothly
+      const res = 140;
+      const tmp = document.createElement("canvas");
+      tmp.width = res;
+      tmp.height = res;
+      const tctx = tmp.getContext("2d");
+      const img = tctx.createImageData(res, res);
+      const data = img.data;
+
+      for (let py = 0; py < res; py++) {
+        const y = DOMAIN - (py / (res - 1)) * (2 * DOMAIN);
+        for (let px = 0; px < res; px++) {
+          const x = -DOMAIN + (px / (res - 1)) * (2 * DOMAIN);
+          const z = fnObj.f(x, y);
+          const rgb = sampleColormap(zToNorm(z, fnObj));
+          const idx = (py * res + px) * 4;
+          // Blend slightly toward white so contours & vectors pop cleanly
+          data[idx]     = Math.round(rgb.r * 0.42 + 255 * 0.58);
+          data[idx + 1] = Math.round(rgb.g * 0.42 + 255 * 0.58);
+          data[idx + 2] = Math.round(rgb.b * 0.42 + 255 * 0.58);
+          data[idx + 3] = 255;
+        }
+      }
+      tctx.putImageData(img, 0, 0);
+      ctx.drawImage(tmp, 0, 0, w, h);
+
+      // 2. Light coordinate gridlines at integer values
+      const dpr = window.devicePixelRatio || 1;
+      ctx.save();
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.08)";
+      ctx.lineWidth = 1 * dpr;
+      for (let v = -2; v <= 2; v++) {
+        if (v === 0) continue;
+        const gx = mathTo2DX(v, w);
+        const gy = mathTo2DY(v, h);
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, h);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(w, gy);
+        ctx.stroke();
+      }
+
+      // 3. Evenly spaced level curves (marching squares)
+      const count = fnObj.contourCount;
+      ctx.strokeStyle = "rgba(30, 41, 59, 0.45)";
+      ctx.lineWidth = 1.25 * dpr;
+      ctx.beginPath();
+      for (let k = 1; k <= count; k++) {
+        const level = fnObj.zMin + (k / (count + 1)) * (fnObj.zMax - fnObj.zMin);
+        const segs = extractContourSegments(level);
+        for (let s = 0; s < segs.length; s++) {
+          const [x1, y1, x2, y2] = segs[s];
+          ctx.moveTo(mathTo2DX(x1, w), mathTo2DY(y1, h));
+          ctx.lineTo(mathTo2DX(x2, w), mathTo2DY(y2, h));
+        }
+      }
+      ctx.stroke();
+
+      // 4. Clean x and y axes with labels
+      const x0 = mathTo2DX(0, w);
+      const y0 = mathTo2DY(0, h);
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.5)";
+      ctx.lineWidth = 1.5 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(0, y0);
+      ctx.lineTo(w, y0);
+      ctx.moveTo(x0, 0);
+      ctx.lineTo(x0, h);
+      ctx.stroke();
+
+      // Axis ticks & labels
+      ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+      ctx.font = `italic bold ${14 * dpr}px 'Crimson Pro', Georgia, serif`;
+      ctx.fillText("x", w - 16 * dpr, y0 - 7 * dpr);
+      ctx.fillText("y", x0 + 8 * dpr, 16 * dpr);
+
+      ctx.font = `600 ${10 * dpr}px Inter, system-ui, sans-serif`;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.55)";
+      for (let v = -2; v <= 2; v++) {
+        if (v === 0) continue;
+        ctx.fillText(String(v), mathTo2DX(v, w) + 3 * dpr, y0 + 12 * dpr);
+        ctx.fillText(String(v), x0 + 5 * dpr, mathTo2DY(v, h) - 3 * dpr);
+      }
+      ctx.restore();
+    }
+
+    function drawArrow2D(ctx, x1, y1, x2, y2, color, lineWidth, headLen) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) return;
+
+      const angle = Math.atan2(dy, dx);
+      const actualHead = Math.min(headLen, len * 0.45);
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.lineCap = "round";
+
+      // Shaft stops slightly before tip so arrowhead is crisp
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2 - Math.cos(angle) * (actualHead * 0.6), y2 - Math.sin(angle) * (actualHead * 0.6));
+      ctx.stroke();
+
+      // Arrowhead triangle
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - actualHead * Math.cos(angle - Math.PI / 6), y2 - actualHead * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(x2 - actualHead * Math.cos(angle + Math.PI / 6), y2 - actualHead * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function render2D(activeSegsOverride) {
+      const w = canvas2D.width;
+      const h = canvas2D.height;
+      if (w === 0 || h === 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const fnObj = FUNCTIONS[currentFnIdx];
+      const z0 = fnObj.f(pt.x, pt.y);
+      const gx = fnObj.fx(pt.x, pt.y);
+      const gy = fnObj.fy(pt.x, pt.y);
+      const mag = Math.hypot(gx, gy);
+
+      // Blit cached heatmap + static contours
+      ctx2D.clearRect(0, 0, w, h);
+      ctx2D.drawImage(static2DCanvas, 0, 0);
+
+      // Optional: Gradient Vector Field across the 2D plane
+      if (document.getElementById("toggle-field").checked) {
+        const steps = 9;
+        for (let j = 0; j < steps; j++) {
+          const y = -2.4 + (j / (steps - 1)) * 4.8;
+          for (let i = 0; i < steps; i++) {
+            const x = -2.4 + (i / (steps - 1)) * 4.8;
+            const vx = fnObj.fx(x, y);
+            const vy = fnObj.fy(x, y);
+            const m = Math.hypot(vx, vy);
+            if (m < 0.04) continue;
+            const scaled = Math.min(0.42, m * 0.22);
+            const ux = (vx / m) * scaled;
+            const uy = (vy / m) * scaled;
+            drawArrow2D(
+              ctx2D,
+              mathTo2DX(x, w),
+              mathTo2DY(y, h),
+              mathTo2DX(x + ux, w),
+              mathTo2DY(y + uy, h),
+              "rgba(79, 70, 229, 0.42)",
+              1.4 * dpr,
+              6 * dpr
+            );
+          }
+        }
+      }
+
+      // Highlighted active level curve passing through (x0, y0)
+      const activeSegs = activeSegsOverride || extractContourSegments(z0);
+      if (activeSegs.length > 0) {
+        ctx2D.save();
+        // Soft white outer glow for contrast
+        ctx2D.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        ctx2D.lineWidth = 4.5 * dpr;
+        ctx2D.lineCap = "round";
+        ctx2D.beginPath();
+        for (let s = 0; s < activeSegs.length; s++) {
+          const [x1, y1, x2, y2] = activeSegs[s];
+          ctx2D.moveTo(mathTo2DX(x1, w), mathTo2DY(y1, h));
+          ctx2D.lineTo(mathTo2DX(x2, w), mathTo2DY(y2, h));
+        }
+        ctx2D.stroke();
+
+        // Crisp indigo-slate curve
+        ctx2D.strokeStyle = "#0f172a";
+        ctx2D.lineWidth = 2.2 * dpr;
+        ctx2D.stroke();
+        ctx2D.restore();
+      }
+
+      const px = mathTo2DX(pt.x, w);
+      const py = mathTo2DY(pt.y, h);
+
+      // Optional: Tangent line to level curve + 90-degree orthogonality box
+      if (document.getElementById("toggle-tangent2d").checked && mag > 0.03) {
+        // Unit gradient in canvas pixels (note y flips!)
+        const ux = gx / mag;
+        const uy = -gy / mag;
+        // Unit tangent perpendicular to gradient
+        const tx = -uy;
+        const ty = ux;
+
+        const tanLen = 46 * dpr;
+        ctx2D.save();
+        ctx2D.strokeStyle = "rgba(15, 23, 42, 0.65)";
+        ctx2D.lineWidth = 1.5 * dpr;
+        ctx2D.setLineDash([4 * dpr, 4 * dpr]);
+        ctx2D.beginPath();
+        ctx2D.moveTo(px - tx * tanLen, py - ty * tanLen);
+        ctx2D.lineTo(px + tx * tanLen, py + ty * tanLen);
+        ctx2D.stroke();
+
+        // Small right-angle square indicator
+        const sq = 10 * dpr;
+        ctx2D.setLineDash([]);
+        ctx2D.strokeStyle = "rgba(15, 23, 42, 0.6)";
+        ctx2D.lineWidth = 1.25 * dpr;
+        ctx2D.beginPath();
+        ctx2D.moveTo(px + tx * sq, py + ty * sq);
+        ctx2D.lineTo(px + (tx + ux) * sq, py + (ty + uy) * sq);
+        ctx2D.lineTo(px + ux * sq, py + uy * sq);
+        ctx2D.stroke();
+        ctx2D.restore();
+      }
+
+      // Draw Gradient Vector ∇f(x0, y0)
+      if (mag > 0.02) {
+        // Constant proportional scaling (capped gently so it stays inside the frame)
+        const visualLenMath = Math.min(2.1, mag * 0.65);
+        const endX = pt.x + (gx / mag) * visualLenMath;
+        const endY = pt.y + (gy / mag) * visualLenMath;
+        const ex = mathTo2DX(endX, w);
+        const ey = mathTo2DY(endY, h);
+
+        // White halo behind arrow for legibility
+        drawArrow2D(ctx2D, px, py, ex, ey, "rgba(255, 255, 255, 0.9)", 6.2 * dpr, 15 * dpr);
+        // Bold orange gradient vector
+        drawArrow2D(ctx2D, px, py, ex, ey, "#ea580c", 3.4 * dpr, 13 * dpr);
+
+        // Label "∇f" near arrowhead
+        ctx2D.save();
+        ctx2D.font = `italic bold ${14 * dpr}px 'Crimson Pro', Georgia, serif`;
+        const lx = ex + ((ex - px) / (Math.hypot(ex - px, ey - py) || 1)) * (12 * dpr);
+        const ly = ey + ((ey - py) / (Math.hypot(ex - px, ey - py) || 1)) * (12 * dpr);
+        ctx2D.fillStyle = "rgba(255,255,255,0.85)";
+        ctx2D.fillText("∇f", lx - 7 * dpr + 1, ly + 4 * dpr + 1);
+        ctx2D.fillStyle = "#c2410c";
+        ctx2D.fillText("∇f", lx - 7 * dpr, ly + 4 * dpr);
+        ctx2D.restore();
+      }
+
+      // Draggable Base Point Handle (x0, y0)
+      ctx2D.save();
+      ctx2D.beginPath();
+      ctx2D.arc(px, py, 11 * dpr, 0, Math.PI * 2);
+      ctx2D.fillStyle = "rgba(234, 88, 12, 0.22)";
+      ctx2D.fill();
+
+      ctx2D.beginPath();
+      ctx2D.arc(px, py, 6 * dpr, 0, Math.PI * 2);
+      ctx2D.fillStyle = "#ea580c";
+      ctx2D.fill();
+      ctx2D.lineWidth = 2.2 * dpr;
+      ctx2D.strokeStyle = "#ffffff";
+      ctx2D.stroke();
+      ctx2D.restore();
+    }
+
+    // =========================================================================
+    // 7. 2D POINTER INTERACTION (Drag or Click Anywhere on Contour Plot)
+    // =========================================================================
+    function updatePointFromPointer(e) {
+      const rect = canvas2D.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      pt = canvas2DToMath(px, py, rect.width, rect.height);
+      updateOverlays();
+    }
+
+    canvas2D.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      canvas2D.setPointerCapture(e.pointerId);
+      isDragging2D = true;
+      updatePointFromPointer(e);
+    });
+
+    canvas2D.addEventListener("pointermove", (e) => {
+      if (!isDragging2D) return;
+      e.preventDefault();
+      updatePointFromPointer(e);
+    });
+
+    function endDrag2D() {
+      isDragging2D = false;
+    }
+    canvas2D.addEventListener("pointerup", endDrag2D);
+    canvas2D.addEventListener("pointercancel", endDrag2D);
+
+    // =========================================================================
+    // 8. STATE UPDATES, READOUTS & UI CONTROLS
+    // =========================================================================
+    function updateReadouts() {
+      const fnObj = FUNCTIONS[currentFnIdx];
+      const z0 = fnObj.f(pt.x, pt.y);
+      const gx = fnObj.fx(pt.x, pt.y);
+      const gy = fnObj.fy(pt.x, pt.y);
+      const mag = Math.hypot(gx, gy);
+
+      const fmt = (n) => (Math.abs(n) < 0.005 ? "0.00" : n.toFixed(2));
+      document.getElementById("readout-point").textContent = `(${fmt(pt.x)}, ${fmt(pt.y)})`;
+      document.getElementById("readout-z").textContent = fmt(z0);
+      document.getElementById("readout-grad").textContent = `⟨${fmt(gx)}, ${fmt(gy)}⟩`;
+      document.getElementById("readout-mag").textContent = fmt(mag);
+    }
+
+    function updateOverlays() {
+      const fnObj = FUNCTIONS[currentFnIdx];
+      const z0 = fnObj.f(pt.x, pt.y);
+      const activeSegs = extractContourSegments(z0);
+      updateReadouts();
+      update3DPointAndVectors(activeSegs);
+      render2D(activeSegs);
+    }
+
+    function selectFunction(idx) {
+      currentFnIdx = idx;
+      const fnObj = FUNCTIONS[idx];
+      pt = { ...fnObj.startPt };
+
+      // Update active tab styling
+      for (let i = 0; i < FUNCTIONS.length; i++) {
+        const tab = document.getElementById(`fn-tab-${i}`);
+        if (i === idx) {
+          tab.className = "fn-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-indigo-600 text-white shadow-xs";
+        } else {
+          tab.className = "fn-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-slate-100";
+        }
+      }
+
+      document.getElementById("formula-display").innerHTML = fnObj.formulaHTML;
+      document.getElementById("cbar-min").textContent = `z = ${fnObj.zMin.toFixed(1)}`;
+      document.getElementById("cbar-max").textContent = `z = ${fnObj.zMax.toFixed(1)}`;
+
+      computeFieldGrid();
+      buildSurface3D();
+      buildStatic2DContourCache();
+      updateOverlays();
+    }
+
+    function setInstructionsOpen(open) {
+      const panel = document.getElementById("instructions-panel");
+      const btn = document.getElementById("btn-instructions");
+      const label = document.getElementById("instructions-btn-label");
+      const chevron = document.getElementById("instructions-chevron");
+
+      if (open) {
+        panel.classList.remove("hidden");
+        btn.setAttribute("aria-expanded", "true");
+        label.textContent = "Hide Instructions";
+        chevron.style.transform = "rotate(180deg)";
+      } else {
+        panel.classList.add("hidden");
+        btn.setAttribute("aria-expanded", "false");
+        label.textContent = "Instructions";
+        chevron.style.transform = "rotate(0deg)";
+      }
+    }
+
+    function toggleInstructions() {
+      const panel = document.getElementById("instructions-panel");
+      setInstructionsOpen(panel.classList.contains("hidden"));
+    }
+
+    // =========================================================================
+    // 9. RESPONSIVE RESIZING & ANIMATION LOOP
+    // =========================================================================
+    function handleResize() {
+      // Resize 3D WebGL viewport
+      const c3d = document.getElementById("container-3d");
+      if (renderer && camera && c3d.clientWidth > 0 && c3d.clientHeight > 0) {
+        camera.aspect = c3d.clientWidth / c3d.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(c3d.clientWidth, c3d.clientHeight, false);
+      }
+
+      // Resize 2D Contour Canvas (strictly 1:1 square)
+      const c2d = document.getElementById("container-2d");
+      const dpr = window.devicePixelRatio || 1;
+      const rect = c2d.getBoundingClientRect();
+      const size = Math.max(1, Math.round(rect.width * dpr));
+      canvas2D.width = size;
+      canvas2D.height = size;
+
+      if (fieldGrid.length > GRID_N) {
+        buildStatic2DContourCache();
+        render2D();
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+    }
+
+    window.addEventListener("resize", handleResize);
+
+    // Start 3D scene and animation loop once window loads
+    window.onload = function () {
+      initThreeJS();
+      handleResize();
+      selectFunction(0);
+      animate();
+    };
+  </script>
+</body>
+</html>
